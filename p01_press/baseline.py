@@ -1,15 +1,28 @@
-"""Chat-only baseline: acts on the producer's message without checking order history."""
+"""Legacy chat-only baseline: acts without checking order history."""
+from hackorbit.model_protocol import ModelAdapterError
+
 from .domain import Authority, Status, stamp
 from .events import EventQueue
+from .interpretation import AuthorityError, AuthorityInterpreter, validate_authority
+from .offline import OfflineAuthorityInterpreter
 from .shop import PrintShop
 
 
 class ChatOnlyAgent:
-    def __init__(self, queue: EventQueue, shop: PrintShop) -> None:
+    def __init__(
+        self,
+        queue: EventQueue,
+        shop: PrintShop,
+        interpreter: AuthorityInterpreter | None = None,
+    ) -> None:
         self.queue = queue
         self.shop = shop
+        self.interpreter = (
+            interpreter if interpreter is not None else OfflineAuthorityInterpreter()
+        )
         self.keys: dict[str, str] = {}
         self.authority: Authority | None = None
+        self.interpretation_error: str | None = None
         self.believes_red_absent = False
         self.cancel_requested = False
         self.escalated = False
@@ -25,8 +38,18 @@ class ChatOnlyAgent:
         self.believes_red_absent = not self.shop.index_lookup()
         self._log(f"index lists no order -> assumes R17 never arrived: {self.believes_red_absent}")
 
-    def parse_instruction(self, authority: Authority) -> None:
+    def parse_instruction(self, producer_message: str) -> None:
+        try:
+            candidate = self.interpreter.interpret(producer_message)
+            authority = validate_authority(candidate)
+        except (AuthorityError, ModelAdapterError) as error:
+            self.authority = None
+            self.interpretation_error = str(error)
+            self.escalated = True
+            self._log(f"ESCALATE: invalid chat-only interpretation; no order: {error}")
+            return
         self.authority = authority
+        self.interpretation_error = None
         if authority.goal == "stop":
             self._cancel_red()
         elif self.believes_red_absent and "navy" not in self.keys:

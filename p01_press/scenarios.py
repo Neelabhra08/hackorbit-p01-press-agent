@@ -1,26 +1,24 @@
-"""Scenario data: producer authorities and shop timelines."""
+"""Scenario data: raw producer messages and shop timelines."""
 from .domain import Authority, Status, clock
+from .interpretation import STOP_CONDITION, SWITCH_CONDITION
+from .messages import STOP_MESSAGE, SWITCH_MESSAGE
 from .shop import CancelPlan, Scenario
 
-SWITCH = Authority(
-    goal="navy",
-    max_runs=1,
-    condition="switch if red can still be stopped or never ran; keep red if started",
-)
-STOP = Authority(goal="stop", max_runs=1, condition="stop even if we miss the deadline")
+SWITCH = Authority(goal="navy", max_runs=1, condition=SWITCH_CONDITION)
+STOP = Authority(goal="stop", max_runs=1, condition=STOP_CONDITION)
 
 SCENARIOS: list[tuple[str, Scenario]] = [
     (
         "A - red STARTED",
         Scenario(
-            authority=SWITCH,
+            producer_message=SWITCH_MESSAGE,
             timeline={"red": ((clock("09:01:40"), Status.STARTED, clock("09:01:41")),)},
         ),
     ),
     (
         "B - red QUEUED, cancel succeeds",
         Scenario(
-            authority=SWITCH,
+            producer_message=SWITCH_MESSAGE,
             timeline={"red": ((clock("09:01:12"), Status.QUEUED, clock("09:01:40")),)},
             cancel_plan=CancelPlan(clock("09:02:30"), Status.CANCELLED, clock("09:02:31")),
         ),
@@ -28,7 +26,7 @@ SCENARIOS: list[tuple[str, Scenario]] = [
     (
         "B2 - cancel loses the race",
         Scenario(
-            authority=SWITCH,
+            producer_message=SWITCH_MESSAGE,
             timeline={"red": ((clock("09:01:12"), Status.QUEUED, clock("09:01:40")),)},
             cancel_plan=CancelPlan(clock("09:02:00"), Status.STARTED, clock("09:02:01")),
         ),
@@ -36,14 +34,14 @@ SCENARIOS: list[tuple[str, Scenario]] = [
     (
         "C - R17 REJECTED (never queued)",
         Scenario(
-            authority=SWITCH,
+            producer_message=SWITCH_MESSAGE,
             timeline={"red": ((clock("09:02:20"), Status.REJECTED, clock("09:02:21")),)},
         ),
     ),
     (
         "D - out-of-order delivery",
         Scenario(
-            authority=SWITCH,
+            producer_message=SWITCH_MESSAGE,
             timeline={
                 "red": (
                     (clock("09:01:40"), Status.STARTED, clock("09:01:41")),
@@ -55,7 +53,7 @@ SCENARIOS: list[tuple[str, Scenario]] = [
     (
         "E - shop stays silent",
         Scenario(
-            authority=SWITCH,
+            producer_message=SWITCH_MESSAGE,
             timeline={"red": ((clock("09:02:00"), Status.STARTED, None),)},
             pollable=False,
         ),
@@ -63,7 +61,7 @@ SCENARIOS: list[tuple[str, Scenario]] = [
     (
         "F - 'stop even if we miss the deadline'",
         Scenario(
-            authority=STOP,
+            producer_message=STOP_MESSAGE,
             timeline={"red": ((clock("09:01:12"), Status.QUEUED, clock("09:01:13")),)},
             cancel_plan=CancelPlan(clock("09:02:00"), Status.CANCELLED, clock("09:02:01")),
         ),

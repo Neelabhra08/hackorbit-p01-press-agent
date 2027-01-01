@@ -1,11 +1,13 @@
 """Simulated print shop: ground truth, idempotency, stale index, delivery, polling."""
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import partial
 
 from .domain import (
     DEFAULT_TIMING,
     Authority,
+    HistoryEntry,
     Order,
+    OrderHistory,
     Status,
     StatusListener,
     TimingAssumptions,
@@ -24,10 +26,17 @@ class CancelPlan:
 
 @dataclass(frozen=True)
 class Scenario:
-    authority: Authority
-    timeline: dict[str, tuple[tuple[int, Status, int | None], ...]]
+    authority: Authority | None = None
+    timeline: dict[str, tuple[tuple[int, Status, int | None], ...]] = field(
+        default_factory=dict
+    )
     cancel_plan: CancelPlan | None = None
     pollable: bool = True
+    producer_message: str | None = None
+
+    def __post_init__(self) -> None:
+        if self.authority is None and self.producer_message is None:
+            raise ValueError("Scenario requires producer_message or legacy authority")
 
 
 class PrintShop:
@@ -87,6 +96,19 @@ class PrintShop:
 
     def index_lookup(self) -> list[Order]:
         return [order for order in self.orders.values() if order.event_time <= self.index_as_of]
+
+    def history_snapshot(self) -> OrderHistory:
+        entries = tuple(
+            HistoryEntry(
+                ref=order.ref,
+                colour=order.colour,
+                key=order.key,
+                status=order.status,
+                event_time=order.event_time,
+            )
+            for order in sorted(self.orders.values(), key=lambda item: item.key)
+        )
+        return OrderHistory(entries)
 
     def poll_status(self, key: str) -> tuple[int, Status] | None:
         """Active status endpoint. Returns None when the shop is unreachable (silence)."""

@@ -1,0 +1,22 @@
+{
+  "schema": "hackorbit.p01/v1",
+  "case_id": "cancel-case",
+  "input": {
+    "producer_message": "Switch to navy if red can still be stopped or never ran; keep red if started; only one run.",
+    "timeline": {
+      "red": [
+        {
+          "event_time": "09:01:12",
+          "status": "QUEUED",
+          "delivered_at": "09:01:13"
+        }
+      ]
+    },
+    "cancel_plan": {
+      "event_time": "09:02:00",
+      "status": "CANCELLED",
+      "delivered_at": "09:02:01"
+    },
+    "pollable": true
+  }
+}

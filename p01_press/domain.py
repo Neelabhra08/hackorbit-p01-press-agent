@@ -32,6 +32,20 @@ class Authority:
     condition: str
 
 
+@dataclass(frozen=True)
+class HistoryEntry:
+    ref: str
+    colour: str
+    key: str
+    status: Status
+    event_time: int
+
+
+@dataclass(frozen=True)
+class OrderHistory:
+    entries: tuple[HistoryEntry, ...]
+
+
 class StatusListener(Protocol):
     def on_status(self, event_time: int, status: Status, key: str, delivered_at: int) -> None: ...
 
