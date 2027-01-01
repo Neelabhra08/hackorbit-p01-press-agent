@@ -29,4 +29,4 @@ Every test pins an exact expected answer from the statement.
 
 - **Repository:** https://github.com/Neelabhra08/hackorbit-p01-press-agent
 - **Live project:** https://neelabhra08.github.io/hackorbit-p01-press-agent/
-- **Demo video:** _(add YouTube link after recording: see DEMO_SCRIPT.md)_
+- **Demo video:** https://drive.google.com/file/d/1Ubis9r2NumcgCovuTtXCUSkn163TzwaO/view
