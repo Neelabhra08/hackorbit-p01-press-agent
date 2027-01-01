@@ -1,13 +1,14 @@
 """Scenario runner and metrics report for problem 01."""
+from __future__ import annotations
+
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from .agent import PressAgent
 from .domain import (
     DEADLINE,
-    NAVY_PRINT_DELAY,
-    POLL_INTERVAL,
-    PRODUCER_RESPONSE_TIME,
+    DEFAULT_TIMING,
+    TimingAssumptions,
     clock,
     escalation_time,
     latest_navy_submit,
@@ -36,9 +37,10 @@ def run_scenario(
     name: str,
     scenario: Scenario,
     agent_cls: type[PressAgent] | type[ChatOnlyAgent] = PressAgent,
+    timing: TimingAssumptions = DEFAULT_TIMING,
 ) -> ScenarioResult:
     queue = EventQueue()
-    shop = PrintShop(queue, scenario)
+    shop = PrintShop(queue, scenario, timing)
     agent = agent_cls(queue, shop)
     shop.agent = agent
     queue.at(clock("09:01:00"), lambda: agent.send_order("R17", "red"))
@@ -46,7 +48,11 @@ def run_scenario(
     queue.at(clock("09:01:18"), lambda: agent.parse_instruction(scenario.authority))
     poll = getattr(agent, "poll", None)
     if poll is not None:
-        for tick in range(clock("09:01:16"), DEADLINE + 1, POLL_INTERVAL):
+        poll_ticks = set(
+            range(clock("09:01:16"), DEADLINE + 1, timing.poll_interval)
+        )
+        poll_ticks.add(escalation_time(timing))
+        for tick in sorted(poll_ticks):
             queue.at(tick, poll)
     queue.at(DEADLINE, agent.on_deadline)
     queue.run(DEADLINE)
@@ -67,8 +73,13 @@ def run_scenario(
     )
 
 
-def run_all(agent_cls: type[PressAgent] | type[ChatOnlyAgent] = PressAgent) -> list[ScenarioResult]:
-    return [run_scenario(name, scenario, agent_cls) for name, scenario in SCENARIOS]
+def run_all(
+    agent_cls: type[PressAgent] | type[ChatOnlyAgent] = PressAgent,
+    timing: TimingAssumptions = DEFAULT_TIMING,
+) -> list[ScenarioResult]:
+    return [
+        run_scenario(name, scenario, agent_cls, timing) for name, scenario in SCENARIOS
+    ]
 
 
 def totals(results: list[ScenarioResult]) -> tuple[int, int, int]:
@@ -80,9 +91,20 @@ def totals(results: list[ScenarioResult]) -> tuple[int, int, int]:
 
 
 def main() -> None:
-    print(f"Computed timing: latest navy submit {stamp(latest_navy_submit())}, "
-          f"escalate by {stamp(escalation_time())} "
-          f"(print lead {NAVY_PRINT_DELAY}s + producer response {PRODUCER_RESPONSE_TIME}s)\n")
+    timing = DEFAULT_TIMING
+    print("TIMING ASSUMPTIONS (simulation choices, not statement-supplied facts)")
+    print(
+        f"  print lead={timing.navy_print_delay}s; producer response="
+        f"{timing.producer_response_time}s; poll interval={timing.poll_interval}s"
+    )
+    print(
+        "  New orders at/after 09:03:00 are rejected; a print start exactly at "
+        "09:03:00 counts as on-time."
+    )
+    print(
+        f"Computed timing: latest navy submit {stamp(latest_navy_submit(timing))}, "
+        f"escalate by {stamp(escalation_time(timing))}\n"
+    )
     results = run_all()
     for result in results:
         print("=" * 78)

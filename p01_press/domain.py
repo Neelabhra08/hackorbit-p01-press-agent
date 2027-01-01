@@ -50,16 +50,40 @@ def stamp(seconds: int) -> str:
 
 
 DEADLINE = clock("09:03:00")
-NAVY_PRINT_DELAY = 14
-PRODUCER_RESPONSE_TIME = 30
-POLL_INTERVAL = 10
+INSTRUCTION_TIME = clock("09:01:18")
 
 
-def latest_navy_submit() -> int:
-    """Last submit time that still lets the navy run start before the queue closes."""
-    return DEADLINE - NAVY_PRINT_DELAY
+@dataclass(frozen=True)
+class TimingAssumptions:
+    """Illustrative simulation choices; the statement supplies only the queue close."""
+
+    navy_print_delay: int = 14
+    producer_response_time: int = 30
+    poll_interval: int = 10
+
+    def __post_init__(self) -> None:
+        if self.navy_print_delay <= 0:
+            raise ValueError("navy print delay must be positive")
+        if self.producer_response_time < 0:
+            raise ValueError("producer response time cannot be negative")
+        if self.poll_interval <= 0:
+            raise ValueError("poll interval must be positive")
+        latest = DEADLINE - self.navy_print_delay
+        escalation = latest - self.producer_response_time
+        if latest < 0:
+            raise ValueError("print delay leaves no submission window")
+        if escalation < INSTRUCTION_TIME:
+            raise ValueError("timing leaves no post-instruction escalation window")
 
 
-def escalation_time() -> int:
-    """Escalate early enough for the producer to answer and navy to still print."""
-    return latest_navy_submit() - PRODUCER_RESPONSE_TIME
+DEFAULT_TIMING = TimingAssumptions()
+
+
+def latest_navy_submit(timing: TimingAssumptions = DEFAULT_TIMING) -> int:
+    """Last integer-second submit whose assumed print start is at or before DEADLINE."""
+    return DEADLINE - timing.navy_print_delay
+
+
+def escalation_time(timing: TimingAssumptions = DEFAULT_TIMING) -> int:
+    """Latest escalation leaving the assumed producer-response and print windows."""
+    return latest_navy_submit(timing) - timing.producer_response_time

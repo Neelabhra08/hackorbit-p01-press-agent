@@ -6,7 +6,7 @@
 
 ## Our answer (verified)
 
-Scenario-correct behaviour across 7 cases: 0 duplicate batches and 0 unnecessary interruptions. Active polling and event-time ordering recover dropped or stale statuses. Retries of one logical intent reuse its idempotency key and payload; a fresh intent ID is required for a deliberate new order, and payload reuse is rejected. Backward scheduling sets latest navy submit 09:02:46 and escalation 09:02:16. REJECTED and CANCELLED remain distinct terminal states.
+Scenario-correct behaviour across 7 cases: 0 duplicate batches and 0 unnecessary interruptions. Active polling and event-time ordering recover dropped or stale statuses. Retries of one logical intent reuse its idempotency key and payload; a fresh intent ID is required for a deliberate new order, and payload reuse is rejected. Backward scheduling uses explicit simulation assumptions (14 s print lead, 30 s producer response, 10 s poll interval), not statement-supplied timings: latest navy submit 09:02:46 and escalation 09:02:16. A print start exactly at 09:03:00 counts as on-time; new orders at the close and navy submissions at 09:02:47 are rejected. A deadline-aligned poll protects the escalation window. REJECTED and CANCELLED remain distinct terminal states.
 
 ## Quickstart
 
@@ -18,7 +18,7 @@ python -m pytest tests/ -q    # test suite: all pass
 
 ## 60-second verification for judges
 
-1. Run `python -m p01_press`: confirm the key lines: `DECISION: KEEP RED`, `IGNORE stale`, `ESCALATE`, `idempotency-key`
+1. Run `python -m p01_press`: confirm the key lines: `TIMING ASSUMPTIONS`, `DECISION: KEEP RED`, `IGNORE stale`, `ESCALATE`, `idempotency-key`
 2. Run `python -m pytest tests/ -q`: every test pins an exact expected answer from the problem statement.
 3. Compare against the judging criteria below.
 
@@ -27,7 +27,7 @@ python -m pytest tests/ -q    # test suite: all pass
 - Duplicate batches / missed print chances / unnecessary interruptions across the three cases, plus behaviour when the shop stays silent.
 - Executable mapping: every test in `tests/` pins an exact expected answer from the statement.
 
-**Highlight:** Stable intent identity makes retries safe without suppressing deliberate new orders; active polling and backward scheduling escalate at 09:02:16 instead of waiting until 09:03:00.
+**Highlight:** Stable intent identity makes retries safe without suppressing deliberate new orders. One shared agent/shop policy enforces the queue and navy cutoffs; configurable timing assumptions have boundary and sensitivity tests, and a deadline-aligned poll escapes polling-phase delay.
 
 ## Project structure
 

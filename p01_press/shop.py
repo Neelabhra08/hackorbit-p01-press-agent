@@ -2,8 +2,17 @@
 from dataclasses import dataclass
 from functools import partial
 
-from .domain import NAVY_PRINT_DELAY, Authority, Order, Status, StatusListener, clock
+from .domain import (
+    DEFAULT_TIMING,
+    Authority,
+    Order,
+    Status,
+    StatusListener,
+    TimingAssumptions,
+    clock,
+)
 from .events import EventQueue
+from .policy import submission_error
 
 
 @dataclass(frozen=True)
@@ -22,9 +31,15 @@ class Scenario:
 
 
 class PrintShop:
-    def __init__(self, queue: EventQueue, scenario: Scenario) -> None:
+    def __init__(
+        self,
+        queue: EventQueue,
+        scenario: Scenario,
+        timing: TimingAssumptions = DEFAULT_TIMING,
+    ) -> None:
         self.queue = queue
         self.scenario = scenario
+        self.timing = timing
         self.orders: dict[str, Order] = {}
         self.printed: list[tuple[int, str]] = []
         self.cancel_requests: list[int] = []
@@ -34,6 +49,9 @@ class PrintShop:
     def submit(self, ref: str, colour: str, key: str) -> None:
         if key in self.orders:
             return
+        error = submission_error(colour, self.queue.now, self.timing)
+        if error is not None:
+            raise ValueError(error)
         self.orders[key] = Order(ref=ref, colour=colour, key=key, event_time=self.queue.now)
         if colour == "navy":
             self._schedule_navy(key)
@@ -49,7 +67,7 @@ class PrintShop:
                 )
 
     def _schedule_navy(self, key: str) -> None:
-        started = self.queue.now + NAVY_PRINT_DELAY
+        started = self.queue.now + self.timing.navy_print_delay
         self.queue.at(started, lambda: self._transition(key, Status.STARTED, started))
         self.queue.at(
             started + 1,

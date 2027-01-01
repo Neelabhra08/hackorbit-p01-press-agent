@@ -19,7 +19,7 @@
   </section>
   <section class="card answer">
     <h2><span class="badge">VERIFIED</span>Our answer</h2>
-    <p>Scenario-correct behaviour across 7 cases: 0 duplicate batches and 0 unnecessary interruptions. Active polling and event-time ordering recover dropped or stale statuses. Retries of one logical intent reuse its idempotency key and payload; a fresh intent ID is required for a deliberate new order, and payload reuse is rejected. Backward scheduling sets latest navy submit 09:02:46 and escalation 09:02:16. REJECTED and CANCELLED remain distinct terminal states.</p>
+    <p>Scenario-correct behaviour across 7 cases: 0 duplicate batches and 0 unnecessary interruptions. Active polling and event-time ordering recover dropped or stale statuses. Retries of one logical intent reuse its idempotency key and payload; a fresh intent ID is required for a deliberate new order, and payload reuse is rejected. Backward scheduling uses explicit simulation assumptions (14 s print lead, 30 s producer response, 10 s poll interval), not statement-supplied timings: latest navy submit 09:02:46 and escalation 09:02:16. A print start exactly at 09:03:00 counts as on-time; new orders at the close and navy submissions at 09:02:47 are rejected. A deadline-aligned poll protects the escalation window. REJECTED and CANCELLED remain distinct terminal states.</p>
   </section>
   
   <section class="card">
@@ -33,7 +33,10 @@ python -m pytest tests/ -q</pre>
   <section class="card">
     <h2>Full report: real output</h2>
     <p class="muted">Captured by running <code>python -m p01_press</code> in this repository.</p>
-    <pre>Computed timing: latest navy submit 09:02:46, escalate by 09:02:16 (print lead 14s + producer response 30s)
+    <pre>TIMING ASSUMPTIONS (simulation choices, not statement-supplied facts)
+  print lead=14s; producer response=30s; poll interval=10s
+  New orders at/after 09:03:00 are rejected; a print start exactly at 09:03:00 counts as on-time.
+Computed timing: latest navy submit 09:02:46, escalate by 09:02:16
 
 ==============================================================================
 SCENARIO A - red STARTED
@@ -149,13 +152,13 @@ F - &#x27;stop even if we miss the deadline&#x27;  -             0      1*      
   <section class="card">
     <h2>Test suite: real output</h2>
     <p class="muted">Captured by running <code>python -m pytest tests/ -q</code>. Every test pins an exact expected answer from the problem statement.</p>
-    <pre>.................                                                        [100%]
-17 passed, 1 warning in 0.03s</pre>
+    <pre>...........................                                              [100%]
+27 passed, 1 warning in 0.21s</pre>
   </section>
   <section class="card">
     <h2>Judging criteria → where we address them</h2>
     <p>Duplicate batches / missed print chances / unnecessary interruptions across the three cases, plus behaviour when the shop stays silent.</p>
-    <p><b>Highlight:</b> Stable intent identity makes retries safe without suppressing deliberate new orders; active polling and backward scheduling escalate at 09:02:16 instead of waiting until 09:03:00.</p>
+    <p><b>Highlight:</b> Stable intent identity makes retries safe without suppressing deliberate new orders. One shared agent/shop policy enforces the queue and navy cutoffs; configurable timing assumptions have boundary and sensitivity tests, and a deadline-aligned poll escapes polling-phase delay.</p>
   </section>
   <section class="card">
     <h2>Reproduce everything</h2>

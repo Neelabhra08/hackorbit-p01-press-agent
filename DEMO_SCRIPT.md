@@ -10,10 +10,10 @@ On screen, in the repo root:
 ```
 python -m p01_press
 ```
-Point at these lines while they scroll: `DECISION: KEEP RED`, `IGNORE stale`, `ESCALATE`, `idempotency-key`
+Point at these lines while they scroll: `TIMING ASSUMPTIONS`, `DECISION: KEEP RED`, `IGNORE stale`, `ESCALATE`, `idempotency-key`
 
 ## 1:00-1:40: The failure mode that matters
-Say: "Stable intent identity makes retries safe without suppressing deliberate new orders; active polling and backward scheduling escalate at 09:02:16 instead of waiting until 09:03:00."
+Say: "Stable intent identity makes retries safe without suppressing deliberate new orders. One shared agent/shop policy enforces the queue and navy cutoffs; configurable timing assumptions have boundary and sensitivity tests, and a deadline-aligned poll escapes polling-phase delay."
 Show the relevant section of the report output.
 
 ## 1:40-2:20: Proof, not claims

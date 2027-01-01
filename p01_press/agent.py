@@ -1,7 +1,9 @@
 """The press-desk agent: active polling, event-time state machine, deadline scheduling."""
 from . import messages
-from .domain import DEADLINE, Authority, Status, escalation_time, latest_navy_submit, stamp
+from .dispatcher import OrderDispatcher
+from .domain import Authority, Status, escalation_time, latest_navy_submit, stamp
 from .events import EventQueue
+from .policy import submission_error
 from .shop import PrintShop
 
 
@@ -10,32 +12,19 @@ class PressAgent:
         self.queue = queue
         self.shop = shop
         self.statuses: dict[str, tuple[int, Status]] = {}
-        self.keys: dict[str, str] = {}
-        self.intent_keys: dict[str, str] = {}
-        self.intent_payloads: dict[str, tuple[str, str]] = {}
         self.authority: Authority | None = None
         self.cancel_requested = False
         self.navy_sent = False
         self.escalated = False
         self.log: list[str] = []
+        self.dispatcher = OrderDispatcher(shop, self._log)
+        self.keys = self.dispatcher.keys
+        self.intent_keys = self.dispatcher.intent_keys
+        self.intent_payloads = self.dispatcher.intent_payloads
 
     def send_order(self, ref: str, colour: str, intent_id: str | None = None) -> None:
         """Retry one logical intent safely; pass a fresh intent_id for a deliberate new run."""
-        logical_id = intent_id or f"legacy:{ref}:{colour}"
-        payload = (ref, colour)
-        existing_payload = self.intent_payloads.get(logical_id)
-        if existing_payload is not None and existing_payload != payload:
-            raise ValueError(f"intent {logical_id!r} was already used for {existing_payload!r}")
-        key = self.intent_keys.get(logical_id)
-        if key is None:
-            key = f"{ref}-{colour}-{len(self.intent_keys)}"
-            self.intent_payloads[logical_id] = payload
-            self.intent_keys[logical_id] = key
-            self._log(f"submit {ref} ({colour}) idempotency-key={key}")
-        else:
-            self._log(f"retry {ref} ({colour}) with same idempotency-key={key}")
-        self.keys[colour] = key
-        self.shop.submit(ref, colour, key)
+        self.dispatcher.send(ref, colour, intent_id)
 
     def on_status(self, event_time: int, status: Status, key: str, delivered_at: int) -> None:
         self._apply_status(event_time, status, key, delivered_at, via="push")
@@ -115,7 +104,11 @@ class PressAgent:
     def _settle(self, status: Status) -> None:
         if self.authority.goal == "stop":
             self._log(messages.GOAL_STOP)
-        elif not self.navy_sent and self.queue.now < DEADLINE:
+        elif not self.navy_sent:
+            error = submission_error("navy", self.queue.now, self.shop.timing)
+            if error is not None:
+                self._log(error)
+                return
             self.navy_sent = True
             self._log(messages.navy_authorized(status.name))
             self.send_order("R17", "navy")
@@ -131,11 +124,13 @@ class PressAgent:
     def _maybe_escalate(self) -> None:
         if self.escalated or self.red_status() is not None:
             return
-        if self.queue.now >= escalation_time():
+        target = escalation_time(self.shop.timing)
+        latest = latest_navy_submit(self.shop.timing)
+        if self.queue.now >= target:
             self.escalated = True
             self._log(
-                f"ESCALATE to producer (computed escalate-by {stamp(escalation_time())}, "
-                f"latest navy submit {stamp(latest_navy_submit())}): R17 outcome unknown; "
+                f"ESCALATE to producer (computed escalate-by {stamp(target)}, "
+                f"latest navy submit {stamp(latest)}): R17 outcome unknown; "
                 "index stale since 09:00:50. Options: wait, or risk a duplicate. "
                 "No blind order placed."
             )
