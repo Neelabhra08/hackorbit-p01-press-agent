@@ -1,27 +1,27 @@
-# Demo video script — Did the press start? (2-3 minutes)
+# Demo video script: Did the press start? (2-3 minutes)
 
-Team Neelabhra08 · Track: Autonomous Agents / Tool Use and Recovery
+Team Loopy · Track: Autonomous Agents / Tool Use and Recovery
 
-## 0:00-0:20 — Hook
+## 0:00-0:20: Hook
 Say: "An assistant must honour a last-minute colour change to a print order whose outcome is unknown (connection dropped). A blind retry can print 160 posters; waiting forever leaves the entrance bare. Our system's verified answer: zero duplicate batches across seven scenarios, with explicit escalation when the shop stays silent."
 
-## 0:20-1:00 — Run the solution
+## 0:20-1:00: Run the solution
 On screen, in the repo root:
 ```
 python -m p01_press
 ```
 Point at these lines while they scroll: `DECISION: KEEP RED`, `IGNORE stale`, `0        0        0`
 
-## 1:00-1:40 — The failure mode that matters
+## 1:00-1:40: The failure mode that matters
 Say: "Out-of-order delivery: a 'queued' status stamped 09:01:12 arrives at 09:02:30, after 'started' is already known. A naive last-message-wins agent undoes a correct decision; ours discards it by event time."
 Show the relevant section of the report output.
 
-## 1:40-2:20 — Proof, not claims
+## 1:40-2:20: Proof, not claims
 ```
 python -m pytest tests/ -q
 ```
-Say: "Every test pins an exact expected answer from the problem statement — all pass. The tests map one-to-one to the judging criteria: Duplicate batches / missed print chances / unnecessary interruptions across the three cases, plus behaviour when the shop stays silent."
+Say: "Every test pins an exact expected answer from the problem statement: all pass. The tests map one-to-one to the judging criteria: Duplicate batches / missed print chances / unnecessary interruptions across the three cases, plus behaviour when the shop stays silent."
 
-## 2:20-2:40 — Close
+## 2:20-2:40: Close
 Show the README's 60-second verification section and the live demo URL.
 Say: "Reproduce everything with two commands; links in the README."

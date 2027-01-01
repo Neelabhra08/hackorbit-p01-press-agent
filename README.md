@@ -1,6 +1,6 @@
-# Did the press start? — HackOrbit 2027 Submission
+# Did the press start? HackOrbit 2027 Submission
 
-**Team:** Neelabhra08
+**Team:** Team Loopy
 **Track:** Autonomous Agents / Tool Use and Recovery
 **Problem:** An assistant must honour a last-minute colour change to a print order whose outcome is unknown (connection dropped). A blind retry can print 160 posters; waiting forever leaves the entrance bare.
 
@@ -13,13 +13,13 @@ Scenario-correct behaviour across 7 cases: 0 duplicate batches, 0 unnecessary in
 ```bash
 pip install -r requirements.txt
 python -m p01_press                 # full report with reasoning trace
-python -m pytest tests/ -q    # test suite — all pass
+python -m pytest tests/ -q    # test suite: all pass
 ```
 
 ## 60-second verification for judges
 
-1. Run `python -m p01_press` — confirm the key lines: `DECISION: KEEP RED`, `IGNORE stale`, `0        0        0`
-2. Run `python -m pytest tests/ -q` — every test pins an exact expected answer from the problem statement.
+1. Run `python -m p01_press`: confirm the key lines: `DECISION: KEEP RED`, `IGNORE stale`, `0        0        0`
+2. Run `python -m pytest tests/ -q`: every test pins an exact expected answer from the problem statement.
 3. Compare against the judging criteria below.
 
 ## Judging criteria → where we address them
@@ -42,10 +42,10 @@ DEMO_SCRIPT.md    # demo video script (2-3 min)
 ## Links
 
 - **Live demo:** https://neelabhra08.github.io/hackorbit-p01-press-agent/
-- **Demo video:** _(add YouTube link after recording — see DEMO_SCRIPT.md)_
+- **Demo video:** _(add YouTube link after recording: see DEMO_SCRIPT.md)_
 
 ## Design notes
 
 - Domain logic is pure and importable; `report`/`evaluate` modules are the only I/O edge, so tests exercise logic directly.
-- Scenarios and records are data modules — new cases are data changes, not logic changes.
+- Scenarios and records are data modules: new cases are data changes, not logic changes.
 - No unnecessary comments; naming and structure carry the meaning (see team coding rules in the main workspace `AGENTS.md`).
