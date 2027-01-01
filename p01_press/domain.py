@@ -10,7 +10,7 @@ class Status(IntEnum):
     STARTED = 2
     DONE = 3
     CANCELLED = 4
-    REJECTED = 4
+    REJECTED = 5
 
 
 TERMINAL = frozenset({Status.CANCELLED, Status.REJECTED, Status.DONE})

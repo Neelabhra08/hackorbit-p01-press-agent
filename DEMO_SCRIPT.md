@@ -3,17 +3,17 @@
 Team Loopy · Track: Autonomous Agents / Tool Use and Recovery
 
 ## 0:00-0:20: Hook
-Say: "An assistant must honour a last-minute colour change to a print order whose outcome is unknown (connection dropped). A blind retry can print 160 posters; waiting forever leaves the entrance bare. Our system's verified answer: zero duplicate batches across seven scenarios, with active polling and escalation computed backwards from the deadline."
+Say: "An assistant must honour a last-minute colour change to a print order whose outcome is unknown (connection dropped). A blind retry can print 160 posters; waiting forever leaves the entrance bare. Our system's verified answer: safe idempotent retries, active polling, and backward-scheduled escalation, with zero duplicate batches across seven scenarios."
 
 ## 0:20-1:00: Run the solution
 On screen, in the repo root:
 ```
 python -m p01_press
 ```
-Point at these lines while they scroll: `DECISION: KEEP RED`, `IGNORE stale`, `ESCALATE`
+Point at these lines while they scroll: `DECISION: KEEP RED`, `IGNORE stale`, `ESCALATE`, `idempotency-key`
 
 ## 1:00-1:40: The failure mode that matters
-Say: "Active polling plus backward scheduling: when the shop stays silent the agent escalates at the computed 09:02:16, not at the 09:03:00 deadline when nothing can be done. Out-of-order delivery is still discarded by event time."
+Say: "Stable intent identity makes retries safe without suppressing deliberate new orders; active polling and backward scheduling escalate at 09:02:16 instead of waiting until 09:03:00."
 Show the relevant section of the report output.
 
 ## 1:40-2:20: Proof, not claims

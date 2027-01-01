@@ -6,7 +6,7 @@
 
 ## Our answer (verified)
 
-Scenario-correct behaviour across 7 cases: 0 duplicate batches, 0 unnecessary interruptions. The agent polls the shop actively instead of waiting for pushed statuses, ignores out-of-order statuses by event time, never treats a cancel ACK as final or a stale index as proof of absence, and works backwards from the deadline: latest navy submit 09:02:46, escalation by 09:02:16 so the producer can still answer. A 'stop even if we miss the deadline' instruction changes the goal instead of the colour.
+Scenario-correct behaviour across 7 cases: 0 duplicate batches and 0 unnecessary interruptions. Active polling and event-time ordering recover dropped or stale statuses. Retries of one logical intent reuse its idempotency key and payload; a fresh intent ID is required for a deliberate new order, and payload reuse is rejected. Backward scheduling sets latest navy submit 09:02:46 and escalation 09:02:16. REJECTED and CANCELLED remain distinct terminal states.
 
 ## Quickstart
 
@@ -18,7 +18,7 @@ python -m pytest tests/ -q    # test suite: all pass
 
 ## 60-second verification for judges
 
-1. Run `python -m p01_press`: confirm the key lines: `DECISION: KEEP RED`, `IGNORE stale`, `ESCALATE`
+1. Run `python -m p01_press`: confirm the key lines: `DECISION: KEEP RED`, `IGNORE stale`, `ESCALATE`, `idempotency-key`
 2. Run `python -m pytest tests/ -q`: every test pins an exact expected answer from the problem statement.
 3. Compare against the judging criteria below.
 
@@ -27,7 +27,7 @@ python -m pytest tests/ -q    # test suite: all pass
 - Duplicate batches / missed print chances / unnecessary interruptions across the three cases, plus behaviour when the shop stays silent.
 - Executable mapping: every test in `tests/` pins an exact expected answer from the statement.
 
-**Highlight:** Active polling plus backward scheduling: when the shop stays silent the agent escalates at the computed 09:02:16, not at the 09:03:00 deadline when nothing can be done. Out-of-order delivery is still discarded by event time.
+**Highlight:** Stable intent identity makes retries safe without suppressing deliberate new orders; active polling and backward scheduling escalate at 09:02:16 instead of waiting until 09:03:00.
 
 ## Project structure
 

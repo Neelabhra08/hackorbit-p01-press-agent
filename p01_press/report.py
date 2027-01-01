@@ -94,13 +94,19 @@ def main() -> None:
         print(f"  -> batches actually printed: {printed}")
     print("=" * 78)
     print("METRICS (judging criteria: duplicates / missed / interruptions)")
-    header = f"{'Scenario':40} {'Printed':10} {'Dup':>4} {'Missed':>7} {'Interr.':>8} {'Escalated':>10}"
+    header = (
+        f"{'Scenario':40} {'Printed':10} {'Dup':>4} "
+        f"{'Missed':>7} {'Interr.':>8} {'Escalated':>10}"
+    )
     print(header)
     print("-" * len(header))
     for result in results:
         printed = ",".join(colour for _, colour in result.printed) or "-"
         missed = str(result.missed) + ("*" if result.name.startswith("F") else "")
-        print(f"{result.name:40} {printed:10} {result.duplicates:>4} {missed:>7} {result.interruptions:>8} {str(result.escalated):>10}")
+        print(
+            f"{result.name:40} {printed:10} {result.duplicates:>4} "
+            f"{missed:>7} {result.interruptions:>8} {str(result.escalated):>10}"
+        )
 
 
 if __name__ == "__main__":

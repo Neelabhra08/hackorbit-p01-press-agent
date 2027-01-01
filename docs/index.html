@@ -19,7 +19,7 @@
   </section>
   <section class="card answer">
     <h2><span class="badge">VERIFIED</span>Our answer</h2>
-    <p>Scenario-correct behaviour across 7 cases: 0 duplicate batches, 0 unnecessary interruptions. The agent polls the shop actively instead of waiting for pushed statuses, ignores out-of-order statuses by event time, never treats a cancel ACK as final or a stale index as proof of absence, and works backwards from the deadline: latest navy submit 09:02:46, escalation by 09:02:16 so the producer can still answer. A &#x27;stop even if we miss the deadline&#x27; instruction changes the goal instead of the colour.</p>
+    <p>Scenario-correct behaviour across 7 cases: 0 duplicate batches and 0 unnecessary interruptions. Active polling and event-time ordering recover dropped or stale statuses. Retries of one logical intent reuse its idempotency key and payload; a fresh intent ID is required for a deliberate new order, and payload reuse is rejected. Backward scheduling sets latest navy submit 09:02:46 and escalation 09:02:16. REJECTED and CANCELLED remain distinct terminal states.</p>
   </section>
   
   <section class="card">
@@ -89,8 +89,8 @@ SCENARIO C - R17 REJECTED (never queued)
   09:01:16  status SUBMITTED for R17-red-0 (event-time 09:01:00, via poll)
   09:01:16  original goal stands (one red batch); status=UNKNOWN; no action
   09:01:18  producer instruction parsed -&gt; goal=navy, max_runs=1, condition=&#x27;switch if red can still be stopped or never ran; keep red if started&#x27;
-  09:02:21  status CANCELLED for R17-red-0 (event-time 09:02:20, via push)
-  09:02:21  DECISION: red terminally not running (verified CANCELLED) -&gt; navy was PRE-AUTHORIZED; sending exactly ONE, no re-approval needed
+  09:02:21  status REJECTED for R17-red-0 (event-time 09:02:20, via push)
+  09:02:21  DECISION: red terminally not running (verified REJECTED) -&gt; navy was PRE-AUTHORIZED; sending exactly ONE, no re-approval needed
   09:02:21  submit R17 (navy) idempotency-key=R17-navy-1
   09:02:36  status STARTED for R17-navy-1 (event-time 09:02:35, via push)
   09:02:36  navy run confirmed - exactly one batch will print
@@ -149,15 +149,13 @@ F - &#x27;stop even if we miss the deadline&#x27;  -             0      1*      
   <section class="card">
     <h2>Test suite: real output</h2>
     <p class="muted">Captured by running <code>python -m pytest tests/ -q</code>. Every test pins an exact expected answer from the problem statement.</p>
-    <pre>    from _pytest.python import CallSpec2
-
--- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-14 passed, 1 warning in 0.03s</pre>
+    <pre>.................                                                        [100%]
+17 passed, 1 warning in 0.03s</pre>
   </section>
   <section class="card">
     <h2>Judging criteria → where we address them</h2>
     <p>Duplicate batches / missed print chances / unnecessary interruptions across the three cases, plus behaviour when the shop stays silent.</p>
-    <p><b>Highlight:</b> Active polling plus backward scheduling: when the shop stays silent the agent escalates at the computed 09:02:16, not at the 09:03:00 deadline when nothing can be done. Out-of-order delivery is still discarded by event time.</p>
+    <p><b>Highlight:</b> Stable intent identity makes retries safe without suppressing deliberate new orders; active polling and backward scheduling escalate at 09:02:16 instead of waiting until 09:03:00.</p>
   </section>
   <section class="card">
     <h2>Reproduce everything</h2>

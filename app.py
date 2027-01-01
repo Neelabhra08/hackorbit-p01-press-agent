@@ -11,7 +11,7 @@ st.title("Did the press start?")
 st.caption("HackOrbit 2027 · Team Loopy · Autonomous Agents / Tool Use and Recovery")
 
 st.write("**Problem.** An assistant must honour a last-minute colour change to a print order whose outcome is unknown (connection dropped). A blind retry can print 160 posters; waiting forever leaves the entrance bare.")
-st.success("**Verified answer.** Scenario-correct behaviour across 7 cases: 0 duplicate batches, 0 unnecessary interruptions. The agent polls the shop actively instead of waiting for pushed statuses, ignores out-of-order statuses by event time, never treats a cancel ACK as final or a stale index as proof of absence, and works backwards from the deadline: latest navy submit 09:02:46, escalation by 09:02:16 so the producer can still answer. A 'stop even if we miss the deadline' instruction changes the goal instead of the colour.")
+st.success("**Verified answer.** Scenario-correct behaviour across 7 cases: 0 duplicate batches and 0 unnecessary interruptions. Active polling and event-time ordering recover dropped or stale statuses. Retries of one logical intent reuse its idempotency key and payload; a fresh intent ID is required for a deliberate new order, and payload reuse is rejected. Backward scheduling sets latest navy submit 09:02:46 and escalation 09:02:16. REJECTED and CANCELLED remain distinct terminal states.")
 
 if st.button("Run full report", type="primary"):
     buffer = io.StringIO()

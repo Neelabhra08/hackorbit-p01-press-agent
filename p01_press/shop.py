@@ -1,5 +1,6 @@
 """Simulated print shop: ground truth, idempotency, stale index, delivery, polling."""
 from dataclasses import dataclass
+from functools import partial
 
 from .domain import NAVY_PRINT_DELAY, Authority, Order, Status, StatusListener, clock
 from .events import EventQueue
@@ -38,14 +39,22 @@ class PrintShop:
             self._schedule_navy(key)
             return
         for event_time, status, delivered_at in self.scenario.timeline.get(colour, ()):
-            self.queue.at(event_time, lambda k=key, s=status, e=event_time: self._transition(k, s, e))
+            self.queue.at(
+                event_time, partial(self._transition, key, status, event_time)
+            )
             if delivered_at is not None:
-                self.queue.at(delivered_at, lambda k=key, s=status, e=event_time, d=delivered_at: self._deliver(k, s, e, d))
+                self.queue.at(
+                    delivered_at,
+                    partial(self._deliver, key, status, event_time, delivered_at),
+                )
 
     def _schedule_navy(self, key: str) -> None:
         started = self.queue.now + NAVY_PRINT_DELAY
         self.queue.at(started, lambda: self._transition(key, Status.STARTED, started))
-        self.queue.at(started + 1, lambda: self._deliver(key, Status.STARTED, started, started + 1))
+        self.queue.at(
+            started + 1,
+            partial(self._deliver, key, Status.STARTED, started, started + 1),
+        )
 
     def _transition(self, key: str, status: Status, event_time: int) -> None:
         order = self.orders[key]
@@ -78,6 +87,17 @@ class PrintShop:
         plan = self.scenario.cancel_plan
         if plan is None:
             return
-        self.queue.at(plan.event_time, lambda: self._transition(key, plan.status, plan.event_time))
+        self.queue.at(
+            plan.event_time, partial(self._transition, key, plan.status, plan.event_time)
+        )
         if plan.delivered_at is not None:
-            self.queue.at(plan.delivered_at, lambda: self._deliver(key, plan.status, plan.event_time, plan.delivered_at))
+            self.queue.at(
+                plan.delivered_at,
+                partial(
+                    self._deliver,
+                    key,
+                    plan.status,
+                    plan.event_time,
+                    plan.delivered_at,
+                ),
+            )
