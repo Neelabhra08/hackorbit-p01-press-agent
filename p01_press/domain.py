@@ -46,7 +46,20 @@ def clock(value: str) -> int:
 
 def stamp(seconds: int) -> str:
     shifted = seconds + 9 * 3600
-    return f"{shifted // 3600:02d}:{shifted % 3600 // 60:02d}:{shifted % 60:02d}"
+    return f"{shifted // 3600:02d}:{shifted % 3600 // 60:02d}:{seconds % 60:02d}"
 
 
 DEADLINE = clock("09:03:00")
+NAVY_PRINT_DELAY = 14
+PRODUCER_RESPONSE_TIME = 30
+POLL_INTERVAL = 10
+
+
+def latest_navy_submit() -> int:
+    """Last submit time that still lets the navy run start before the queue closes."""
+    return DEADLINE - NAVY_PRINT_DELAY
+
+
+def escalation_time() -> int:
+    """Escalate early enough for the producer to answer and navy to still print."""
+    return latest_navy_submit() - PRODUCER_RESPONSE_TIME

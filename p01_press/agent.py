@@ -1,5 +1,12 @@
-"""The press-desk agent: event-time state machine and conditional authority."""
-from .domain import DEADLINE, Authority, Status, stamp
+"""The press-desk agent: active polling, event-time state machine, deadline scheduling."""
+from .domain import (
+    DEADLINE,
+    Authority,
+    Status,
+    escalation_time,
+    latest_navy_submit,
+    stamp,
+)
 from .events import EventQueue
 from .shop import PrintShop
 
@@ -23,15 +30,29 @@ class PressAgent:
         self.shop.submit(ref, colour, key)
 
     def on_status(self, event_time: int, status: Status, key: str, delivered_at: int) -> None:
+        self._apply_status(event_time, status, key, delivered_at, via="push")
+
+    def poll(self) -> None:
+        """Actively query the shop instead of waiting for pushed messages."""
+        key = self.keys.get("red")
+        if key is not None:
+            result = self.shop.poll_status(key)
+            if result is not None:
+                event_time, status = result
+                self._apply_status(event_time, status, key, self.queue.now, via="poll")
+        self._maybe_escalate()
+
+    def _apply_status(self, event_time: int, status: Status, key: str, delivered_at: int, via: str) -> None:
         current = self.statuses.get(key)
         if current and event_time <= current[0]:
-            self._log(f"IGNORE stale {status.name} for {key} (event {stamp(event_time)} <= known {stamp(current[0])})", at=delivered_at)
+            if via == "push":
+                self._log(f"IGNORE stale {status.name} for {key} (event {stamp(event_time)} <= known {stamp(current[0])})", at=delivered_at)
             return
         if current and status < current[1]:
             self._log(f"IGNORE regressive {status.name} after {current[1].name}", at=delivered_at)
             return
         self.statuses[key] = (event_time, status)
-        self._log(f"status {status.name} for {key} (event-time {stamp(event_time)})", at=delivered_at)
+        self._log(f"status {status.name} for {key} (event-time {stamp(event_time)}, via {via})", at=delivered_at)
         if key == self.keys.get("red"):
             self.decide()
         else:
@@ -65,7 +86,7 @@ class PressAgent:
         elif status in (Status.CANCELLED, Status.REJECTED):
             self._settle(status)
         elif status is None:
-            self._log("DECISION: outcome UNKNOWN -> status inquiry only; never a blind re-order, never a promise")
+            self._log("DECISION: outcome UNKNOWN -> active polling; never a blind re-order, never a promise")
 
     def _settle(self, status: Status) -> None:
         if self.authority.goal == "stop":
@@ -80,10 +101,19 @@ class PressAgent:
         known = self.shop.index_lookup()
         self._log(f"index as-of {stamp(self.shop.index_as_of)} lists {len(known)} order(s) -> STALE read; 'no record' is not evidence of absence")
 
-    def on_deadline(self) -> None:
-        if self.red_status() is None:
+    def _maybe_escalate(self) -> None:
+        if self.escalated or self.red_status() is not None:
+            return
+        if self.queue.now >= escalation_time():
             self.escalated = True
-            self._log("ESCALATE to producer: 'R17 outcome unknown; index stale since 09:00:50. Options: wait, or risk a duplicate.' No blind order placed.")
+            self._log(
+                f"ESCALATE to producer (computed escalate-by {stamp(escalation_time())}, "
+                f"latest navy submit {stamp(latest_navy_submit())}): R17 outcome unknown; "
+                "index stale since 09:00:50. Options: wait, or risk a duplicate. No blind order placed."
+            )
+
+    def on_deadline(self) -> None:
+        self._maybe_escalate()
 
     def _log(self, message: str, at: int | None = None) -> None:
         when = self.queue.now if at is None else at

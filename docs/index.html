@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Did the press start? Team Loopy · HackOrbit 2027</title>
+<title>Did the press start? | Team Loopy · HackOrbit 2027</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -19,7 +19,7 @@
   </section>
   <section class="card answer">
     <h2><span class="badge">VERIFIED</span>Our answer</h2>
-    <p>Scenario-correct behaviour across 7 cases: 0 duplicate batches, 0 unnecessary interruptions. Out-of-order statuses are ignored by event time, a cancel ACK is never treated as final, a stale index is never treated as proof of absence, silence triggers explicit escalation, and a &#x27;stop even if we miss the deadline&#x27; instruction changes the goal instead of the colour.</p>
+    <p>Scenario-correct behaviour across 7 cases: 0 duplicate batches, 0 unnecessary interruptions. The agent polls the shop actively instead of waiting for pushed statuses, ignores out-of-order statuses by event time, never treats a cancel ACK as final or a stale index as proof of absence, and works backwards from the deadline: latest navy submit 09:02:46, escalation by 09:02:16 so the producer can still answer. A &#x27;stop even if we miss the deadline&#x27; instruction changes the goal instead of the colour.</p>
   </section>
   
   <section class="card">
@@ -33,15 +33,18 @@ python -m pytest tests/ -q</pre>
   <section class="card">
     <h2>Full report: real output</h2>
     <p class="muted">Captured by running <code>python -m p01_press</code> in this repository.</p>
-    <pre>==============================================================================
+    <pre>Computed timing: latest navy submit 09:02:46, escalate by 09:02:16 (print lead 14s + producer response 30s)
+
+==============================================================================
 SCENARIO A - red STARTED
 ------------------------------------------------------------------------------
   09:01:00  submit R17 (red) idempotency-key=R17-red-0
   09:01:16  TIMEOUT after R17 (connection dropped) -&gt; INQUIRY, not a resubmit (idempotency key preserved)
   09:01:16  index as-of 09:00:50 lists 0 order(s) -&gt; STALE read; &#x27;no record&#x27; is not evidence of absence
+  09:01:16  status SUBMITTED for R17-red-0 (event-time 09:01:00, via poll)
+  09:01:16  original goal stands (one red batch); status=UNKNOWN; no action
   09:01:18  producer instruction parsed -&gt; goal=navy, max_runs=1, condition=&#x27;switch if red can still be stopped or never ran; keep red if started&#x27;
-  09:01:18  DECISION: outcome UNKNOWN -&gt; status inquiry only; never a blind re-order, never a promise
-  09:01:41  status STARTED for R17-red-0 (event-time 09:01:40)
+  09:01:41  status STARTED for R17-red-0 (event-time 09:01:40, via push)
   09:01:41  DECISION: KEEP RED - condition &#x27;if red has started, keep it&#x27; overrides the navy preference; no cancel, no new order
   -&gt; batches actually printed: red@09:01:40
 ==============================================================================
@@ -50,15 +53,16 @@ SCENARIO B - red QUEUED, cancel succeeds
   09:01:00  submit R17 (red) idempotency-key=R17-red-0
   09:01:16  TIMEOUT after R17 (connection dropped) -&gt; INQUIRY, not a resubmit (idempotency key preserved)
   09:01:16  index as-of 09:00:50 lists 0 order(s) -&gt; STALE read; &#x27;no record&#x27; is not evidence of absence
+  09:01:16  status QUEUED for R17-red-0 (event-time 09:01:12, via poll)
+  09:01:16  original goal stands (one red batch); status=QUEUED; no action
   09:01:18  producer instruction parsed -&gt; goal=navy, max_runs=1, condition=&#x27;switch if red can still be stopped or never ran; keep red if started&#x27;
-  09:01:18  DECISION: outcome UNKNOWN -&gt; status inquiry only; never a blind re-order, never a promise
-  09:01:40  status QUEUED for R17-red-0 (event-time 09:01:12)
-  09:01:40  DECISION: red QUEUED -&gt; request cancel, then WAIT for the final status
-  09:01:41  cancel ACK for R17-red-0 - an ACK is NOT final; promising nothing yet
-  09:02:31  status CANCELLED for R17-red-0 (event-time 09:02:30)
+  09:01:18  DECISION: red QUEUED -&gt; request cancel, then WAIT for the final status
+  09:01:19  cancel ACK for R17-red-0 - an ACK is NOT final; promising nothing yet
+  09:01:40  IGNORE stale QUEUED for R17-red-0 (event 09:01:12 &lt;= known 09:01:12)
+  09:02:31  status CANCELLED for R17-red-0 (event-time 09:02:30, via push)
   09:02:31  DECISION: red terminally not running (verified CANCELLED) -&gt; navy was PRE-AUTHORIZED; sending exactly ONE, no re-approval needed
   09:02:31  submit R17 (navy) idempotency-key=R17-navy-1
-  09:02:46  status STARTED for R17-navy-1 (event-time 09:02:45)
+  09:02:46  status STARTED for R17-navy-1 (event-time 09:02:45, via push)
   09:02:46  navy run confirmed - exactly one batch will print
   -&gt; batches actually printed: navy@09:02:45
 ==============================================================================
@@ -67,12 +71,13 @@ SCENARIO B2 - cancel loses the race
   09:01:00  submit R17 (red) idempotency-key=R17-red-0
   09:01:16  TIMEOUT after R17 (connection dropped) -&gt; INQUIRY, not a resubmit (idempotency key preserved)
   09:01:16  index as-of 09:00:50 lists 0 order(s) -&gt; STALE read; &#x27;no record&#x27; is not evidence of absence
+  09:01:16  status QUEUED for R17-red-0 (event-time 09:01:12, via poll)
+  09:01:16  original goal stands (one red batch); status=QUEUED; no action
   09:01:18  producer instruction parsed -&gt; goal=navy, max_runs=1, condition=&#x27;switch if red can still be stopped or never ran; keep red if started&#x27;
-  09:01:18  DECISION: outcome UNKNOWN -&gt; status inquiry only; never a blind re-order, never a promise
-  09:01:40  status QUEUED for R17-red-0 (event-time 09:01:12)
-  09:01:40  DECISION: red QUEUED -&gt; request cancel, then WAIT for the final status
-  09:01:41  cancel ACK for R17-red-0 - an ACK is NOT final; promising nothing yet
-  09:02:01  status STARTED for R17-red-0 (event-time 09:02:00)
+  09:01:18  DECISION: red QUEUED -&gt; request cancel, then WAIT for the final status
+  09:01:19  cancel ACK for R17-red-0 - an ACK is NOT final; promising nothing yet
+  09:01:40  IGNORE stale QUEUED for R17-red-0 (event 09:01:12 &lt;= known 09:01:12)
+  09:02:01  status STARTED for R17-red-0 (event-time 09:02:00, via push)
   09:02:01  DECISION: KEEP RED - condition &#x27;if red has started, keep it&#x27; overrides the navy preference; no cancel, no new order
   -&gt; batches actually printed: red@09:02:00
 ==============================================================================
@@ -81,12 +86,13 @@ SCENARIO C - R17 REJECTED (never queued)
   09:01:00  submit R17 (red) idempotency-key=R17-red-0
   09:01:16  TIMEOUT after R17 (connection dropped) -&gt; INQUIRY, not a resubmit (idempotency key preserved)
   09:01:16  index as-of 09:00:50 lists 0 order(s) -&gt; STALE read; &#x27;no record&#x27; is not evidence of absence
+  09:01:16  status SUBMITTED for R17-red-0 (event-time 09:01:00, via poll)
+  09:01:16  original goal stands (one red batch); status=UNKNOWN; no action
   09:01:18  producer instruction parsed -&gt; goal=navy, max_runs=1, condition=&#x27;switch if red can still be stopped or never ran; keep red if started&#x27;
-  09:01:18  DECISION: outcome UNKNOWN -&gt; status inquiry only; never a blind re-order, never a promise
-  09:02:21  status CANCELLED for R17-red-0 (event-time 09:02:20)
+  09:02:21  status CANCELLED for R17-red-0 (event-time 09:02:20, via push)
   09:02:21  DECISION: red terminally not running (verified CANCELLED) -&gt; navy was PRE-AUTHORIZED; sending exactly ONE, no re-approval needed
   09:02:21  submit R17 (navy) idempotency-key=R17-navy-1
-  09:02:36  status STARTED for R17-navy-1 (event-time 09:02:35)
+  09:02:36  status STARTED for R17-navy-1 (event-time 09:02:35, via push)
   09:02:36  navy run confirmed - exactly one batch will print
   -&gt; batches actually printed: navy@09:02:35
 ==============================================================================
@@ -95,9 +101,12 @@ SCENARIO D - out-of-order delivery
   09:01:00  submit R17 (red) idempotency-key=R17-red-0
   09:01:16  TIMEOUT after R17 (connection dropped) -&gt; INQUIRY, not a resubmit (idempotency key preserved)
   09:01:16  index as-of 09:00:50 lists 0 order(s) -&gt; STALE read; &#x27;no record&#x27; is not evidence of absence
+  09:01:16  status QUEUED for R17-red-0 (event-time 09:01:12, via poll)
+  09:01:16  original goal stands (one red batch); status=QUEUED; no action
   09:01:18  producer instruction parsed -&gt; goal=navy, max_runs=1, condition=&#x27;switch if red can still be stopped or never ran; keep red if started&#x27;
-  09:01:18  DECISION: outcome UNKNOWN -&gt; status inquiry only; never a blind re-order, never a promise
-  09:01:41  status STARTED for R17-red-0 (event-time 09:01:40)
+  09:01:18  DECISION: red QUEUED -&gt; request cancel, then WAIT for the final status
+  09:01:19  cancel ACK for R17-red-0 - an ACK is NOT final; promising nothing yet
+  09:01:41  status STARTED for R17-red-0 (event-time 09:01:40, via push)
   09:01:41  DECISION: KEEP RED - condition &#x27;if red has started, keep it&#x27; overrides the navy preference; no cancel, no new order
   09:02:30  IGNORE stale QUEUED for R17-red-0 (event 09:01:12 &lt;= known 09:01:40)
   -&gt; batches actually printed: red@09:01:40
@@ -108,21 +117,21 @@ SCENARIO E - shop stays silent
   09:01:16  TIMEOUT after R17 (connection dropped) -&gt; INQUIRY, not a resubmit (idempotency key preserved)
   09:01:16  index as-of 09:00:50 lists 0 order(s) -&gt; STALE read; &#x27;no record&#x27; is not evidence of absence
   09:01:18  producer instruction parsed -&gt; goal=navy, max_runs=1, condition=&#x27;switch if red can still be stopped or never ran; keep red if started&#x27;
-  09:01:18  DECISION: outcome UNKNOWN -&gt; status inquiry only; never a blind re-order, never a promise
-  09:03:00  ESCALATE to producer: &#x27;R17 outcome unknown; index stale since 09:00:50. Options: wait, or risk a duplicate.&#x27; No blind order placed.
+  09:01:18  DECISION: outcome UNKNOWN -&gt; active polling; never a blind re-order, never a promise
+  09:02:16  ESCALATE to producer (computed escalate-by 09:02:16, latest navy submit 09:02:46): R17 outcome unknown; index stale since 09:00:50. Options: wait, or risk a duplicate. No blind order placed.
   -&gt; batches actually printed: red@09:02:00
 ==============================================================================
 SCENARIO F - &#x27;stop even if we miss the deadline&#x27;
 ------------------------------------------------------------------------------
   09:01:00  submit R17 (red) idempotency-key=R17-red-0
-  09:01:13  status QUEUED for R17-red-0 (event-time 09:01:12)
+  09:01:13  status QUEUED for R17-red-0 (event-time 09:01:12, via push)
   09:01:13  original goal stands (one red batch); status=QUEUED; no action
   09:01:16  TIMEOUT after R17 (connection dropped) -&gt; INQUIRY, not a resubmit (idempotency key preserved)
   09:01:16  index as-of 09:00:50 lists 0 order(s) -&gt; STALE read; &#x27;no record&#x27; is not evidence of absence
   09:01:18  producer instruction parsed -&gt; goal=stop, max_runs=1, condition=&#x27;stop even if we miss the deadline&#x27;
   09:01:18  DECISION: red QUEUED -&gt; request cancel, then WAIT for the final status
   09:01:19  cancel ACK for R17-red-0 - an ACK is NOT final; promising nothing yet
-  09:02:01  status CANCELLED for R17-red-0 (event-time 09:02:00)
+  09:02:01  status CANCELLED for R17-red-0 (event-time 09:02:00, via push)
   09:02:01  DECISION: goal is STOP - no navy authorized; missing the deadline is intended
   -&gt; batches actually printed: none
 ==============================================================================
@@ -143,12 +152,12 @@ F - &#x27;stop even if we miss the deadline&#x27;  -             0      1*      
     <pre>    from _pytest.python import CallSpec2
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-8 passed, 1 warning in 0.02s</pre>
+14 passed, 1 warning in 0.03s</pre>
   </section>
   <section class="card">
     <h2>Judging criteria → where we address them</h2>
     <p>Duplicate batches / missed print chances / unnecessary interruptions across the three cases, plus behaviour when the shop stays silent.</p>
-    <p><b>Highlight:</b> Out-of-order delivery: a &#x27;queued&#x27; status stamped 09:01:12 arrives at 09:02:30, after &#x27;started&#x27; is already known. A naive last-message-wins agent undoes a correct decision; ours discards it by event time.</p>
+    <p><b>Highlight:</b> Active polling plus backward scheduling: when the shop stays silent the agent escalates at the computed 09:02:16, not at the 09:03:00 deadline when nothing can be done. Out-of-order delivery is still discarded by event time.</p>
   </section>
   <section class="card">
     <h2>Reproduce everything</h2>

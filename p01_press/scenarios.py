@@ -57,6 +57,7 @@ SCENARIOS: list[tuple[str, Scenario]] = [
         Scenario(
             authority=SWITCH,
             timeline={"red": ((clock("09:02:00"), Status.STARTED, None),)},
+            pollable=False,
         ),
     ),
     (

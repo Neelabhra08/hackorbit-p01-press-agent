@@ -1,10 +1,8 @@
-"""Simulated print shop: ground truth, idempotency, stale index, delivery."""
+"""Simulated print shop: ground truth, idempotency, stale index, delivery, polling."""
 from dataclasses import dataclass
 
-from .domain import Authority, Order, Status, StatusListener, clock
+from .domain import NAVY_PRINT_DELAY, Authority, Order, Status, StatusListener, clock
 from .events import EventQueue
-
-NAVY_PRINT_DELAY = 14
 
 
 @dataclass(frozen=True)
@@ -19,6 +17,7 @@ class Scenario:
     authority: Authority
     timeline: dict[str, tuple[tuple[int, Status, int | None], ...]]
     cancel_plan: CancelPlan | None = None
+    pollable: bool = True
 
 
 class PrintShop:
@@ -61,6 +60,15 @@ class PrintShop:
 
     def index_lookup(self) -> list[Order]:
         return [order for order in self.orders.values() if order.event_time <= self.index_as_of]
+
+    def poll_status(self, key: str) -> tuple[int, Status] | None:
+        """Active status endpoint. Returns None when the shop is unreachable (silence)."""
+        if not self.scenario.pollable:
+            return None
+        order = self.orders.get(key)
+        if order is None:
+            return None
+        return order.event_time, order.status
 
     def request_cancel(self, key: str) -> None:
         now = self.queue.now

@@ -3,17 +3,17 @@
 Team Loopy · Track: Autonomous Agents / Tool Use and Recovery
 
 ## 0:00-0:20: Hook
-Say: "An assistant must honour a last-minute colour change to a print order whose outcome is unknown (connection dropped). A blind retry can print 160 posters; waiting forever leaves the entrance bare. Our system's verified answer: zero duplicate batches across seven scenarios, with explicit escalation when the shop stays silent."
+Say: "An assistant must honour a last-minute colour change to a print order whose outcome is unknown (connection dropped). A blind retry can print 160 posters; waiting forever leaves the entrance bare. Our system's verified answer: zero duplicate batches across seven scenarios, with active polling and escalation computed backwards from the deadline."
 
 ## 0:20-1:00: Run the solution
 On screen, in the repo root:
 ```
 python -m p01_press
 ```
-Point at these lines while they scroll: `DECISION: KEEP RED`, `IGNORE stale`, `0        0        0`
+Point at these lines while they scroll: `DECISION: KEEP RED`, `IGNORE stale`, `ESCALATE`
 
 ## 1:00-1:40: The failure mode that matters
-Say: "Out-of-order delivery: a 'queued' status stamped 09:01:12 arrives at 09:02:30, after 'started' is already known. A naive last-message-wins agent undoes a correct decision; ours discards it by event time."
+Say: "Active polling plus backward scheduling: when the shop stays silent the agent escalates at the computed 09:02:16, not at the 09:03:00 deadline when nothing can be done. Out-of-order delivery is still discarded by event time."
 Show the relevant section of the report output.
 
 ## 1:40-2:20: Proof, not claims
